@@ -17,6 +17,7 @@
 // particular runtime.
 
 import type { GrantMode, MintPath, MintStore, NetFetchHost } from './port';
+import { isSessionOnly } from './capabilities';
 
 /** A consent-screen selection (structurally `MountConsentSelection` from
  *  site-main's editor layer; redefined here so this layer stays UI-free). */
@@ -78,6 +79,10 @@ export async function mintConsentedGrants(
    *  not LEGACY_UNKEYED) and nothing to an unmarked one. */
   principal?: string,
 ): Promise<MintResult> {
+  if (capabilities.some(isSessionOnly)) {
+    onError?.('session-only capability cannot be minted by durable consent', new Error('Session handshake required'));
+    return { ok: false, netFetchOk: false, capabilitiesOk: false, minted: [] };
+  }
   // `{}` when absent — never `{ principal: undefined }`, which would change the
   // params' key set (and a Firestore adapter that forwards fields would reject it).
   const p = principal === undefined ? {} : { principal };

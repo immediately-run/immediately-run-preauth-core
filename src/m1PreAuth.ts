@@ -73,6 +73,7 @@ import {
   isBaseline,
   isHostParameterized,
   isKnownCapability,
+  isSessionOnly,
   isSupportedCapability,
   type Capability,
 } from './capabilities';
@@ -82,6 +83,7 @@ import { STAGE_PRINCIPAL, type MintStore, type NetFetchHost } from './port';
 export type PreAuthRefusalReason =
   /** A non-app-scoped elevated cap — region-binding-only authority (§8.9). */
   | 'broad-elevated'
+  | 'session-only'
   /** Not in the closed capability vocabulary (§5.12) — fail-closed. */
   | 'unknown'
   /** Known here, but declared at a `since` NEWER than the host that will consume the
@@ -143,6 +145,10 @@ export function planPreAuthCapabilities(
     // rather than mint a grant that host will silently discard.
     if (!isSupportedCapability(cap, hostVersion)) {
       refused.push({ capability: cap, reason: 'unsupported' });
+      continue;
+    }
+    if (isSessionOnly(cap)) {
+      refused.push({ capability: cap, reason: 'session-only' });
       continue;
     }
     if (isBaseline(cap)) {
