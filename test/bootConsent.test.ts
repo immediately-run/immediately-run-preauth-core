@@ -14,6 +14,14 @@ const pick: ConsentSelection = { uri: 'notes', mode: 'rw', kind: 'pick', spaceId
 const create: ConsentSelection = { uri: 'cache', mode: 'ro', kind: 'create', name: 'Cache' };
 
 describe('mintConsentedGrants — the consent principal (R3-692)', () => {
+  it('refuses a session-only capability before writing any durable grants', async () => {
+    const store = new InMemoryMintStore();
+    const res = await mintConsentedGrants(store, UID, APP, [pick], [host('https://api.example.com')],
+      'interactive', undefined, ['task:invoke', 'companion:invoke']);
+    expect(res).toEqual({ ok: false, netFetchOk: false, capabilitiesOk: false, minted: [] });
+    expect(store.calls).toEqual([]);
+  });
+
   it('mintConsentedGrants threads the principal into the net:fetch, capability and space mints', async () => {
     const store = new InMemoryMintStore();
     const res = await mintConsentedGrants(

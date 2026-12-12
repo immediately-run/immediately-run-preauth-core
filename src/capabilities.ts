@@ -45,6 +45,7 @@ export type Capability =
   | 'ipc'
   | 'task:invoke'
   | 'net:fetch'
+  | 'companion:invoke'
   | 'feed:fetch'
   | 'secrets:add'
   | 'secrets:list'
@@ -124,9 +125,9 @@ export interface CapabilityDef {
    *
    *  **The app-scoped set, in full** — this is a security boundary, so it is stated
    *  completely rather than by example. The authoritative form is DERIVED, never
-   *  hand-maintained: `APP_SCOPED_CAPABILITIES` below filters this table on the flag,
-   *  and `isAppScoped` is what every consumer branches on. As of registry 1.20.0 the
-   *  nineteen rows carrying it are:
+    *  hand-maintained: `APP_SCOPED_CAPABILITIES` below lists the durable
+    *  consentable rows and excludes session-only capabilities. The nineteen
+    *  durable rows are:
    *
    *    `auth:identity` (R3-407) · `contribute:self` (decision #1 — its
    *    baseline→elevated reclassification landed in R3-33d) · `task:invoke` ·
@@ -147,6 +148,9 @@ export interface CapabilityDef {
    *  well. That distinction bounds what a grant CONVEYS; it does not narrow who may
    *  earn one, which is what `appScoped` decides. */
   appScoped?: boolean;
+  /** Authority comes from a live session handshake, never from durable consent,
+   *  region bindings, build defaults, or delegation. */
+  sessionOnly?: boolean;
   /** Render this capability's consent line with the platform's **maximally-
    *  explicit** (scariest) styling, never bundled into a combined prompt
    *  (decision #2). The most dangerous writes carry it: `contribute:direct`
@@ -380,6 +384,9 @@ export const CAPABILITIES: Record<Capability, CapabilityDef> = {
   // by the app's manifest `invokes` declaration (§5.8), enforced in the handler.
   'task:invoke': { kind: 'action', tier: 'elevated', since: '1.0.0', parameterized: true, appScoped: true },
   'net:fetch': { kind: 'action', tier: 'elevated', since: '1.0.0', parameterized: true, appScoped: true },
+  'companion:invoke': {
+    kind: 'action', tier: 'elevated', since: '1.21.0', parameterized: true, appScoped: true, sessionOnly: true,
+  },
   // Fire a host-constructed request TEMPLATE derived from trusted feed config
   // (`CONNECTOR_EGRESS_FIXING_SPEC` §2, D2). Deliberately a DISTINCT capability from
   // `net:fetch` rather than a narrower grant of it, because the two differ in what the
@@ -803,7 +810,7 @@ export const CAPABILITIES: Record<Capability, CapabilityDef> = {
  *  A host older than 1.8.0 therefore refuses a binding that requests `feed:fetch` (T26)
  *  rather than mounting half-working, which is the right outcome: a host that cannot
  *  enforce target-fixing must not run a connector that assumes it. */
-export const REGISTRY_VERSION = '1.20.0';
+export const REGISTRY_VERSION = '1.21.0';
 
 /** Is `cap` a known host-core capability? (Closed vocabulary — §5.12.) */
 export function isKnownCapability(cap: string): cap is Capability {
@@ -829,10 +836,15 @@ export function isBaseline(cap: Capability): boolean {
  *  per decision #1.) */
 export const APP_SCOPED_CAPABILITIES: readonly Capability[] = (
   Object.keys(CAPABILITIES) as Capability[]
-).filter((c) => CAPABILITIES[c].appScoped === true);
+).filter(isAppScoped);
 
+/** True for capabilities handled by the ordinary app-scoped consent paths. */
 export function isAppScoped(cap: Capability): boolean {
-  return CAPABILITIES[cap].appScoped === true;
+  return CAPABILITIES[cap].appScoped === true && !isSessionOnly(cap);
+}
+
+export function isSessionOnly(cap: string): boolean {
+  return isKnownCapability(cap) && CAPABILITIES[cap].sessionOnly === true;
 }
 
 /** App-scoped caps whose durable authority is a PARAMETER SET minted on its own

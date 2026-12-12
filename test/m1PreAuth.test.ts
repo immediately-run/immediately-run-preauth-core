@@ -16,6 +16,12 @@ import { InMemoryMintStore } from './inMemoryMintStore';
 const host = (origin: string): NetFetchHost => ({ origin });
 
 describe('planPreAuthCapabilities (§8.9 target check)', () => {
+  it('does not pre-authorize a local companion session', () => {
+    expect(planPreAuthCapabilities(['companion:invoke'])).toEqual({
+      grantable: [], baseline: [], refused: [{ capability: 'companion:invoke', reason: 'session-only' }],
+    });
+  });
+
   it('app-scoped elevated caps are grantable (net:fetch, task:invoke, contribute:self)', () => {
     const p = planPreAuthCapabilities(['net:fetch', 'task:invoke', 'contribute:self']);
     expect(p.grantable.sort()).toEqual(['contribute:self', 'net:fetch', 'task:invoke']);
