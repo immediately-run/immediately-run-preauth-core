@@ -17,7 +17,7 @@
 // particular runtime.
 
 import type { GrantMode, MintPath, MintStore, NetFetchHost } from './port';
-import { isSessionOnly } from './capabilities';
+import { isProposed, isSessionOnly } from './capabilities';
 
 /** A consent-screen selection (structurally `MountConsentSelection` from
  *  site-main's editor layer; redefined here so this layer stays UI-free). */
@@ -81,6 +81,10 @@ export async function mintConsentedGrants(
 ): Promise<MintResult> {
   if (capabilities.some(isSessionOnly)) {
     onError?.('session-only capability cannot be minted by durable consent', new Error('Session handshake required'));
+    return { ok: false, netFetchOk: false, capabilitiesOk: false, minted: [] };
+  }
+  if (capabilities.some(isProposed)) {
+    onError?.('proposed capability cannot be minted', new Error('No verb gates on this capability yet'));
     return { ok: false, netFetchOk: false, capabilitiesOk: false, minted: [] };
   }
   // `{}` when absent — never `{ principal: undefined }`, which would change the

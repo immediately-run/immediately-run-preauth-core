@@ -126,7 +126,7 @@ export interface CapabilityDef {
    *  **The app-scoped set, in full** — this is a security boundary, so it is stated
    *  completely rather than by example. The authoritative form is DERIVED, never
     *  hand-maintained: `APP_SCOPED_CAPABILITIES` below lists the durable
-    *  consentable rows and excludes session-only capabilities. The nineteen
+    *  consentable rows and excludes session-only and proposed ones. The thirteen
     *  durable rows are:
    *
    *    `auth:identity` (R3-407) · `contribute:self` (decision #1 — its
@@ -134,23 +134,29 @@ export interface CapabilityDef {
    *    `net:fetch` · `feed:fetch` (R3-227) · `diagnostics:read` (R3-74 / P3-72, D4) ·
    *    `llm:chat` (D5) · `llm:model` (R3-1127, the non-chat kinds) · `analytics:emit`
    *    (R3-350) · `device:geolocation` (R3-424) ·
-   *    `device:camera` and `device:microphone` (R3-425) · `recents:read` (R3-485) ·
-   *    `room:create`, `room:read`, `room:write`, `presence:read`, `presence:set` and
-   *    `notify:member` (R3-634, the REALTIME_MESSAGING §7 room set).
+   *    `device:camera` and `device:microphone` (R3-425) · `recents:read` (R3-485).
    *
-   *  Seven of those — `net:fetch` and `feed:fetch`, plus the five R3-634 room rows
-   *  other than `room:create` — are additionally HOST-PARAMETERIZED (see
-   *  `HOST_PARAMETERIZED_CAPABILITIES`), so they are never earned as a bare on/off
-   *  capability: the durable authority IS their parameter set. `task:invoke` and
+   *  The six R3-634 room rows carry the flag too, as their intended classification,
+   *  and are held out by `status: 'proposed'` until their verbs ship.
+   *
+   *  Two of the thirteen — `net:fetch` and `feed:fetch` — are additionally
+   *  HOST-PARAMETERIZED (see `HOST_PARAMETERIZED_CAPABILITIES`), so they are never
+   *  earned as a bare on/off capability: the durable authority IS their parameter set. `task:invoke` and
    *  `analytics:emit` are `parameterized` but bounded by the manifest (`invokes`,
    *  §5.8) and the baked-in vocabulary hash respectively — not durable grant params —
-   *  so both ARE plain on/off grants. The remaining ten are plain on/off grants as
+   *  so both ARE plain on/off grants. The remaining nine are plain on/off grants as
    *  well. That distinction bounds what a grant CONVEYS; it does not narrow who may
    *  earn one, which is what `appScoped` decides. */
   appScoped?: boolean;
   /** Authority comes from a live session handshake, never from durable consent,
    *  region bindings, build defaults, or delegation. */
   sessionOnly?: boolean;
+  /** `'proposed'`: the row is named and tracked, but no verb gates on it yet. Consent
+   *  skips it: never planned, never given a consent line, never minted, never lifted
+   *  from a stored grant. Otherwise a grant given today for nothing would come alive the
+   *  day the verb ships. The change that ships the verbs removes the status, and must
+   *  move `since` to its own registry version (CAPABILITY_REFERENCE, Inert rows). */
+  status?: 'proposed';
   /** Render this capability's consent line with the platform's **maximally-
    *  explicit** (scariest) styling, never bundled into a combined prompt
    *  (decision #2). The most dangerous writes carry it: `contribute:direct`
@@ -621,12 +627,14 @@ export const CAPABILITIES: Record<Capability, CapabilityDef> = {
   // impossible by construction (G6). `room:create` is the one plain on/off action.
   // `notify:member` is `maximallyExplicit` — it reaches another user's attention, the
   // scariest consent styling, never bundled (§7/§12). INERT at this rung: no verb
-  // gates on them yet (R-2), no SDK export (R-3), no store writes (R-1).
+  // gates on them yet (R-2), no SDK export (R-3), no store writes (R-1). So each is
+  // `status: 'proposed'`, which keeps consent from granting them (IR-148).
   'room:create': {
     kind: 'action',
     tier: 'elevated',
     since: '1.19.0',
     appScoped: true,
+    status: 'proposed',
   },
   'room:read': {
     kind: 'read',
@@ -634,6 +642,7 @@ export const CAPABILITIES: Record<Capability, CapabilityDef> = {
     since: '1.19.0',
     parameterized: true,
     appScoped: true,
+    status: 'proposed',
   },
   'room:write': {
     kind: 'action',
@@ -641,6 +650,7 @@ export const CAPABILITIES: Record<Capability, CapabilityDef> = {
     since: '1.19.0',
     parameterized: true,
     appScoped: true,
+    status: 'proposed',
   },
   'presence:read': {
     kind: 'read',
@@ -648,6 +658,7 @@ export const CAPABILITIES: Record<Capability, CapabilityDef> = {
     since: '1.19.0',
     parameterized: true,
     appScoped: true,
+    status: 'proposed',
   },
   'presence:set': {
     kind: 'action',
@@ -655,6 +666,7 @@ export const CAPABILITIES: Record<Capability, CapabilityDef> = {
     since: '1.19.0',
     parameterized: true,
     appScoped: true,
+    status: 'proposed',
   },
   'notify:member': {
     kind: 'action',
@@ -663,6 +675,7 @@ export const CAPABILITIES: Record<Capability, CapabilityDef> = {
     parameterized: true,
     appScoped: true,
     maximallyExplicit: true,
+    status: 'proposed',
   },
 };
 
@@ -704,7 +717,13 @@ export const CAPABILITIES: Record<Capability, CapabilityDef> = {
 // collapsed; this note is what stops the next reader hunting for a release that is not
 // there.
 
-/** The current registry/vocabulary version (§5.11). Bumped to 1.12.0 for a change that
+/** The current registry/vocabulary version (§5.11). Bumped to 1.22.0 when the six room
+ *  rows became `status: 'proposed'` and left the consentable set (IR-148). No name was
+ *  added; 1.21.0 is published (0.6.0) with those rows consentable, so the changed meaning
+ *  takes its own version. Their `since` stays 1.19.0: a newer host grants less, so an
+ *  older one has nothing to refuse.
+ *
+ *  Prior notes — bumped to 1.12.0 for a change that
  *  adds no NAME: `auth:identity`'s reclassification to `appScoped` (R3-407). A version
  *  is spent here for the same reason it is spent on a new row — the gate can only
  *  compare versions, so a change of MEANING that does not move `since` is a change the
@@ -810,7 +829,7 @@ export const CAPABILITIES: Record<Capability, CapabilityDef> = {
  *  A host older than 1.8.0 therefore refuses a binding that requests `feed:fetch` (T26)
  *  rather than mounting half-working, which is the right outcome: a host that cannot
  *  enforce target-fixing must not run a connector that assumes it. */
-export const REGISTRY_VERSION = '1.21.0';
+export const REGISTRY_VERSION = '1.22.0';
 
 /** Is `cap` a known host-core capability? (Closed vocabulary — §5.12.) */
 export function isKnownCapability(cap: string): cap is Capability {
@@ -840,11 +859,16 @@ export const APP_SCOPED_CAPABILITIES: readonly Capability[] = (
 
 /** True for capabilities handled by the ordinary app-scoped consent paths. */
 export function isAppScoped(cap: Capability): boolean {
-  return CAPABILITIES[cap].appScoped === true && !isSessionOnly(cap);
+  return CAPABILITIES[cap].appScoped === true && !isSessionOnly(cap) && !isProposed(cap);
 }
 
 export function isSessionOnly(cap: string): boolean {
   return isKnownCapability(cap) && CAPABILITIES[cap].sessionOnly === true;
+}
+
+/** Named, but no verb gates on it yet, so consent skips it (`CapabilityDef.status`). */
+export function isProposed(cap: string): boolean {
+  return isKnownCapability(cap) && CAPABILITIES[cap].status === 'proposed';
 }
 
 /** App-scoped caps whose durable authority is a PARAMETER SET minted on its own
@@ -859,8 +883,8 @@ export function isSessionOnly(cap: string): boolean {
  *  grant would be "one grant = every room" — exactly what §7's two-layered authority
  *  exists to make impossible — so the plain-capability mint (R3-233) MUST exclude
  *  them. At the R-0 rung the room rows are excluded and minted NOWHERE: their
- *  parameter mint path arrives with the R-2 host verbs, so until then a binding that
- *  requests one is refused by the version gate (T26) or drops it from the plain mint.
+ *  parameter mint path arrives with the R-2 host verbs, so until then they
+ *  are `status: 'proposed'` and no consent path plans, mints or lifts them.
  *  `task:invoke` is `parameterized` too but its bound is the app's manifest
  *  `invokes` (§5.8), not a durable grant param, so it IS a plain on/off grant. */
 export const HOST_PARAMETERIZED_CAPABILITIES: readonly Capability[] = [

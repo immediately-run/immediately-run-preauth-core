@@ -50,6 +50,18 @@ describe('M1 §8.9 target check — hostile policy', () => {
     expect(store.getNetFetchHosts(UID, APP_KEY)).toEqual([]);
   });
 
+  it('REFUSES a proposed capability, and drops the legit rows with it (IR-148)', async () => {
+    const store = new InMemoryMintStore();
+    const res = await applyPreAuth(store, UID, APP_KEY, {
+      capabilities: ['task:invoke', 'room:create'],
+      mounts: [],
+      netFetchHosts: [host('https://api.example.com')],
+    });
+    expect(res.ok).toBe(false);
+    expect(res.refused).toEqual([{ capability: 'room:create', reason: 'proposed' }]);
+    expect(store.calls).toEqual([]);
+  });
+
   it('REFUSES an unknown capability fail-closed (no oracle, no mint)', async () => {
     const store = new InMemoryMintStore();
     const res = await applyPreAuth(store, UID, APP_KEY, {

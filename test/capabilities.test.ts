@@ -7,6 +7,7 @@ import {
   isKnownCapability,
   isBaseline,
   isAppScoped,
+  isProposed,
   isSessionOnly,
   isHostParameterized,
   tierOf,
@@ -709,18 +710,28 @@ describe('llm:chooseModel — the elevated, non-app-scoped read (R3-620)', () =>
 describe('the REALTIME_MESSAGING §7 room capabilities (R3-634, R-0)', () => {
   const ROOM_CAPS = ['room:create', 'room:read', 'room:write', 'presence:read', 'presence:set', 'notify:member'] as const;
 
-  it('each of the six is known, elevated and app-scoped, landing at this registry version', () => {
+  it('each of the six is known, elevated and flagged app-scoped, landing at this registry version', () => {
     for (const cap of ROOM_CAPS) {
       expect(isKnownCapability(cap)).toBe(true);
       expect(tierOf(cap)).toBe('elevated');
       expect(isBaseline(cap)).toBe(false);
       expect(BASELINE_CAPABILITIES).not.toContain(cap);
-      expect(isAppScoped(cap)).toBe(true);
-      // APP_SCOPED_CAPABILITIES is DERIVED from the table — the six join it, proving
-      // the flag and the derived set agree (never retype the table).
-      expect(APP_SCOPED_CAPABILITIES).toContain(cap);
+      expect(CAPABILITIES[cap].appScoped).toBe(true);
       expect(CAPABILITIES[cap].since).toBe('1.19.0');
     }
+  });
+
+  // The set is pinned on purpose. Shipping the verbs has to change this test, and that is
+  // the moment to move `since` and write the consent copy (IR-148).
+  it('exactly these six are proposed, and consent cannot earn any of them', () => {
+    const proposed = (Object.keys(CAPABILITIES) as (keyof typeof CAPABILITIES)[]).filter(isProposed);
+    expect(proposed.sort()).toEqual([...ROOM_CAPS].sort());
+    for (const cap of ROOM_CAPS) {
+      expect(isAppScoped(cap)).toBe(false);
+      expect(APP_SCOPED_CAPABILITIES).not.toContain(cap);
+    }
+    expect(isProposed('net:fetch')).toBe(false);
+    expect(isProposed('unknown')).toBe(false);
   });
 
   it('kinds follow the §7 table: room:read and presence:read are reads, the rest actions', () => {
@@ -788,7 +799,7 @@ describe('companion:invoke — a session-only stage capability', () => {
     expect(CAPABILITIES['companion:invoke']).toEqual({
       kind: 'action', tier: 'elevated', since: '1.21.0', parameterized: true, appScoped: true, sessionOnly: true,
     });
-    expect(REGISTRY_VERSION).toBe('1.21.0');
+    expect(REGISTRY_VERSION).toBe('1.22.0');
     expect(isSupportedCapability('companion:invoke', '1.20.0')).toBe(false);
     expect(isSupportedCapability('companion:invoke')).toBe(true);
     expect(isSessionOnly('companion:invoke')).toBe(true);
