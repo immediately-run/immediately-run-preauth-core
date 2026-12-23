@@ -722,7 +722,8 @@ describe('the REALTIME_MESSAGING §7 room capabilities (R3-634, R-0)', () => {
   });
 
   // The set is pinned on purpose. Shipping the verbs has to change this test, and that is
-  // the moment to move `since` and write the consent copy (IR-148).
+  // the moment to move `since`, write the consent copy, and discard the grants stored for
+  // these names before the verbs existed (IR-148; the note on `status` says why).
   it('exactly these six are proposed, and consent cannot earn any of them', () => {
     const proposed = (Object.keys(CAPABILITIES) as (keyof typeof CAPABILITIES)[]).filter(isProposed);
     expect(proposed.sort()).toEqual([...ROOM_CAPS].sort());

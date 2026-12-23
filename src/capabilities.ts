@@ -155,7 +155,12 @@ export interface CapabilityDef {
    *  skips it: never planned, never given a consent line, never minted, never lifted
    *  from a stored grant. Otherwise a grant given today for nothing would come alive the
    *  day the verb ships. The change that ships the verbs removes the status, and must
-   *  move `since` to its own registry version (CAPABILITY_REFERENCE, Inert rows). */
+   *  move `since` to its own registry version (CAPABILITY_REFERENCE, Inert rows).
+   *
+   *  It must also discard the grants stored for these names before then. Nothing here
+   *  compares a grant's date with `since`, so one given before the row was marked
+   *  `proposed` would lift as soon as the status goes. Site-main's store takes them out
+   *  when it reads or adds to a grant, but not from an app nobody has opened since. */
   status?: 'proposed';
   /** Render this capability's consent line with the platform's **maximally-
    *  explicit** (scariest) styling, never bundled into a combined prompt
