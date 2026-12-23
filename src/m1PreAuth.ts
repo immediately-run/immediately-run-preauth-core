@@ -27,15 +27,15 @@
 //
 // WHAT THAT SET ACTUALLY CONTAINS, stated in full because this is the boundary M1
 // pre-grants across WITHOUT A PROMPT. The check reads `isAppScoped`, so the list is
-// derived from the capability table and cannot drift from it; as of registry 1.20.0
-// the nineteen app-scoped rows are:
+// derived from the capability table and cannot drift from it; as of registry 1.22.0
+// the thirteen app-scoped rows are:
 //
 //   `auth:identity` (R3-407) · `contribute:self` · `task:invoke` · `net:fetch` ·
 //   `feed:fetch` (R3-227) · `diagnostics:read` · `llm:chat` · `llm:model` (R3-1127) ·
 //   `analytics:emit` (R3-350) · `device:geolocation` (R3-424) · `device:camera` and
-//   `device:microphone` (R3-425) · `recents:read` (R3-485) · `room:create`,
-//   `room:read`, `room:write`, `presence:read`, `presence:set` and `notify:member`
-//   (R3-634).
+//   `device:microphone` (R3-425) · `recents:read` (R3-485).
+//
+// The six R3-634 room rows are `status: 'proposed'` and refused until their verbs ship.
 //
 // So M1 can pre-grant, with no consent modal at boot, not only the original egress and
 // delegation caps but the user's IDENTITY, their LOCATION, and their CAMERA and
@@ -45,13 +45,10 @@
 // stated here so the boundary is read rather than inferred from a stale example list.
 //
 // Not overstating it, in three directions:
-//   - SEVEN of the nineteen are HOST-PARAMETERIZED, and a pre-auth never conveys a
-//     bare grant for any of them: for `net:fetch` and `feed:fetch` the parameter set
-//     is hosts / compiled templates; for the five R3-634 room rows other than
-//     `room:create` it is the granted room (and, for notify, member) set — and at this
-//     rung those five are excluded from the plain mint and minted nowhere (R-2). The
-//     other twelve are plain on/off grants. `applyPreAuth` filters the parameterized
-//     ones out of the plain-cap mint below.
+//   - TWO of the thirteen are HOST-PARAMETERIZED, and a pre-auth never conveys a bare
+//     grant for either: for `net:fetch` and `feed:fetch` the parameter set is hosts /
+//     compiled templates. The other eleven are plain on/off grants. `applyPreAuth`
+//     filters the parameterized ones out of the plain-cap mint below.
 //   - M1 clamps WHO may hold a capability, not what the capability then does. A
 //     pre-granted `device:camera` still opens the device through the host's own capture
 //     surface, under the host-chrome indicator the app cannot cover (G-DEV-5); it does
@@ -73,6 +70,7 @@ import {
   isBaseline,
   isHostParameterized,
   isKnownCapability,
+  isProposed,
   isSessionOnly,
   isSupportedCapability,
   type Capability,
@@ -84,6 +82,8 @@ export type PreAuthRefusalReason =
   /** A non-app-scoped elevated cap — region-binding-only authority (§8.9). */
   | 'broad-elevated'
   | 'session-only'
+  /** Named but not shipped: no verb gates on it, so there is nothing to grant yet. */
+  | 'proposed'
   /** Not in the closed capability vocabulary (§5.12) — fail-closed. */
   | 'unknown'
   /** Known here, but declared at a `since` NEWER than the host that will consume the
@@ -151,6 +151,10 @@ export function planPreAuthCapabilities(
       refused.push({ capability: cap, reason: 'session-only' });
       continue;
     }
+    if (isProposed(cap)) {
+      refused.push({ capability: cap, reason: 'proposed' });
+      continue;
+    }
     if (isBaseline(cap)) {
       baseline.push(cap);
       continue;
@@ -205,7 +209,7 @@ export interface PreAuthResult {
  * unbounded).
  *
  * Refusal is terminal and silent of side effects: when any requested capability
- * is broad-elevated, unknown, or unsupported by the consuming host, the function
+ * is broad-elevated, unknown, proposed, or unsupported by the consuming host, the function
  * mints NOTHING and returns the refusals — the caller surfaces them (the policy is
  * malformed, over-broad, or aimed at a host too old to enforce what it asks for).
  *
@@ -226,12 +230,9 @@ export async function applyPreAuth(
     return { ok: false, refused: plan.refused };
   }
   // The plain on/off caps to mint: every grantable cap EXCEPT the host-parameterized
-  // ones — `net:fetch` and `feed:fetch` (minted as their host set / compiled templates
-  // via their own paths) and, from registry 1.19.0, the five REALTIME_MESSAGING room
-  // rows (`room:read`/`room:write`/`presence:read`/`presence:set`/`notify:member`),
-  // whose room-set parameter mint path arrives with the R-2 host verbs — so at this
-  // rung they are excluded from the plain mint and minted nowhere. `netFetchHosts`
-  // is the only parameter mint input this flow carries today.
+  // ones — `net:fetch` and `feed:fetch`, minted as their host set / compiled templates
+  // via their own paths. `netFetchHosts` is the only parameter mint input this flow
+  // carries today.
   const plainCaps = plan.grantable.filter((c) => !isHostParameterized(c));
   // R3-1019 — a policy mint is the STAGE's grant: stamp it so the write is keyed
   // (`principal: 'stage'`) rather than principal-less (LEGACY_UNKEYED — grandfathered

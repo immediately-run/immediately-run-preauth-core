@@ -22,6 +22,16 @@ describe('mintConsentedGrants — the consent principal (R3-692)', () => {
     expect(store.calls).toEqual([]);
   });
 
+  it('refuses a proposed capability before writing any durable grants (IR-148)', async () => {
+    const store = new InMemoryMintStore();
+    const errors: string[] = [];
+    const res = await mintConsentedGrants(store, UID, APP, [pick], [host('https://api.example.com')],
+      'interactive', (ctx) => errors.push(ctx), ['task:invoke', 'room:create']);
+    expect(res).toEqual({ ok: false, netFetchOk: false, capabilitiesOk: false, minted: [] });
+    expect(store.calls).toEqual([]);
+    expect(errors).toEqual(['proposed capability cannot be minted']);
+  });
+
   it('mintConsentedGrants threads the principal into the net:fetch, capability and space mints', async () => {
     const store = new InMemoryMintStore();
     const res = await mintConsentedGrants(

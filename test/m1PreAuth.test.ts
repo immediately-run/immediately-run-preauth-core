@@ -22,6 +22,17 @@ describe('planPreAuthCapabilities (§8.9 target check)', () => {
     });
   });
 
+  it('refuses a proposed capability by that name (IR-148)', () => {
+    expect(planPreAuthCapabilities(['room:create', 'room:read'])).toEqual({
+      grantable: [],
+      baseline: [],
+      refused: [
+        { capability: 'room:create', reason: 'proposed' },
+        { capability: 'room:read', reason: 'proposed' },
+      ],
+    });
+  });
+
   it('app-scoped elevated caps are grantable (net:fetch, task:invoke, contribute:self)', () => {
     const p = planPreAuthCapabilities(['net:fetch', 'task:invoke', 'contribute:self']);
     expect(p.grantable.sort()).toEqual(['contribute:self', 'net:fetch', 'task:invoke']);
